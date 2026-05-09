@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>我的可用时间 - 高保真原型</title>
+<style>
+  :root {
+    --green: #34C759;
+    --green-light: #E8F8ED;
+    --green-dark: #28A745;
+    --gray: #C7C7CC;
+    --gray-light: #F2F2F7;
+    --gray-medium: #8E8E93;
+    --text: #1C1C1E;
+    --text-secondary: #636366;
+    --bg: #F2F2F7;
+    --white: #FFFFFF;
+    --red: #FF3B30;
+    --orange: #FF9500;
+    --blue: #007AFF;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+    background: #E5E5EA;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ── Phone Frame ── */
+  .phone {
+    width: 390px;
+    height: 844px;
+    background: var(--white);
+    border-radius: 44px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.25), 0 0 0 8px #1a1a1a, 0 0 0 10px #333;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* ── Status Bar ── */
+  .status-bar {
+    height: 54px;
+    background: var(--white);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 28px 8px;
+    flex-shrink: 0;
+  }
+  .status-bar .time { font-size: 15px; font-weight: 600; color: var(--text); }
+  .status-bar .icons { display: flex; gap: 6px; align-items: center; }
+  .status-bar .icons span { font-size: 12px; color: var(--text); }
+
+  /* ── Nav Bar ── */
+  .nav-bar {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    border-bottom: 0.5px solid #E5E5EA;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .nav-back {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border-radius: 8px;
+    transition: background 0.15s;
+  }
+  .nav-back:hover { background: var(--gray-light); }
+  .nav-back svg { width: 20px; height: 20px; color: var(--blue); }
+  .nav-title {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 17px; font-weight: 600; color: var(--text);
+  }
+
+  /* ── Main Scrollable ── */
+  .main-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ── Week Selector ── */
+  .week-selector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 16px 8px;
+    gap: 16px;
+  }
+  .week-arrow {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--gray-light);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border: none;
+    transition: all 0.15s;
+    color: var(--blue);
+  }
+  .week-arrow:hover { background: #E0E0E5; }
+  .week-arrow:active { transform: scale(0.92); }
+  .week-arrow.disabled { opacity: 0.25; pointer-events: none; }
+  .week-arrow svg { width: 18px; height: 18px; }
+  .week-label {
+    font-size: 16px; font-weight: 600; color: var(--text);
+    text-align: center; min-width: 160px;
+    cursor: pointer; padding: 6px 12px;
+    border-radius: 8px; transition: background 0.15s;
+  }
+  .week-label:hover { background: var(--gray-light); }
+  .week-label .sub {
+    font-size: 12px; font-weight: 400; color: var(--text-secondary);
+    display: block; margin-top: 2px;
+  }
+
+  /* ── Status Chip ── */
+  .status-chip-row {
+    display: flex;
+    justify-content: center;
+    padding: 4px 16px 10px;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .status-chip.submitted { background: var(--green-light); color: var(--green-dark); }
+  .status-chip.draft { background: #FFF3E0; color: #E65100; }
+  .status-chip .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+  }
+  .status-chip.submitted .dot { background: var(--green); }
+  .status-chip.draft .dot { background: var(--orange); }
+
+  /* ── Grid Container ── */
+  .grid-container {
+    margin: 0 12px 12px;
+    background: var(--white);
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+
+  /* ── Day Headers ── */
+  .grid-header {
+    display: grid;
+    grid-template-columns: 56px repeat(7, 1fr);
+    background: #FAFAFA;
+    border-bottom: 1px solid #E5E5EA;
+    position: sticky; top: 0; z-index: 2;
+  }
+  .grid-header .corner { border-right: 1px solid #E5E5EA; }
+  .grid-header .day-head {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 10px 4px 8px;
+    border-right: 1px solid #E5E5EA;
+    cursor: pointer; transition: background 0.12s;
+    position: relative;
+  }
+  .grid-header .day-head:last-child { border-right: none; }
+  .grid-header .day-head:hover { background: #EEEEF2; }
+  .grid-header .day-head.today { background: #EBF5FF; }
+  .day-head .day-name {
+    font-size: 12px; font-weight: 500; color: var(--text-secondary);
+  }
+  .day-head .day-date {
+    font-size: 15px; font-weight: 600; color: var(--text);
+    margin-top: 2px;
+  }
+  .day-head.today .day-date {
+    color: var(--blue);
+    width: 28px; height: 28px;
+    background: var(--blue); color: white;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 2px;
+  }
+
+  /* ── "All Day Unavailable" Row ── */
+  .all-day-row {
+    display: grid;
+    grid-template-columns: 56px repeat(7, 1fr);
+    background: #FAFAFA;
+    border-bottom: 1px solid #E5E5EA;
+  }
+  .all-day-row .label-cell {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--text-secondary); padding: 4px 2px;
+  }
+  .all-day-btn {
+    margin: 2px 4px; padding: 4px 0;
+    font-size: 10px; font-weight: 500;
+    border: 1px solid #E5E5EA; border-radius: 6px;
+    background: var(--white); color: var(--text-secondary);
+    cursor: pointer; transition: all 0.15s;
+    text-align: center;
+  }
+  .all-day-btn:hover { background: #FFEBEE; border-color: var(--red); color: var(--red); }
+  .all-day-btn.all-off { background: #FFEBEE; border-color: var(--red); color: var(--red); }
+
+  /* ── Time Grid Body ── */
+  .grid-body-scroll {
+    max-height: 420px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-row {
+    display: grid;
+    grid-template-columns: 56px repeat(7, 1fr);
+    min-height: 36px;
+  }
+  .grid-row .time-label {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 500; color: var(--text-secondary);
+    border-right: 1px solid #E5E5EA;
+    border-bottom: 1px solid #F0F0F5;
+    background: var(--white);
+    position: sticky; left: 0; z-index: 1;
+  }
+  .grid-row .time-cell {
+    border-right: 1px solid #F0F0F5;
+    border-bottom: 1px solid #F0F0F5;
+    cursor: pointer;
+    transition: all 0.10s;
+    min-height: 36px;
+    position: relative;
+  }
+  .grid-row .time-cell:last-child { border-right: none; }
+  .time-cell.available { background: #E8F8ED; }
+  .time-cell.unavailable { background: #F2F2F7; }
+  .time-cell.available:hover { background: #D0F0DC; }
+  .time-cell.unavailable:hover { background: #E5E5EA; }
+  .time-cell.dragging { filter: brightness(0.92); }
+
+  /* ── Cell inner indicator ── */
+  .time-cell .indicator {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px; height: 12px;
+    border-radius: 3px;
+    transition: all 0.12s;
+    pointer-events: none;
+  }
+  .time-cell.available .indicator {
+    background: var(--green);
+    border-radius: 3px;
+    opacity: 0.3;
+  }
+  .time-cell.unavailable .indicator {
+    background: var(--gray);
+    border-radius: 50%;
+    opacity: 0.5;
+  }
+
+  /* ── Bottom Bar ── */
+  .bottom-bar {
+    flex-shrink: 0;
+    padding: 12px 16px 28px;
+    background: var(--white);
+    border-top: 0.5px solid #E5E5EA;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .summary-row {
+    display: flex; justify-content: space-between;
+    align-items: center;
+    font-size: 13px; color: var(--text-secondary);
+  }
+  .summary-row .unavailable-count { color: var(--red); font-weight: 500; }
+  .summary-row .available-count { color: var(--green-dark); font-weight: 500; }
+  .btn-submit {
+    width: 100%; height: 50px;
+    background: var(--blue);
+    color: white; font-size: 17px; font-weight: 600;
+    border: none; border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .btn-submit:hover { background: #0066D6; }
+  .btn-submit:active { transform: scale(0.97); opacity: 0.8; }
+  .btn-submit:disabled {
+    background: var(--gray);
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    background: rgba(0,0,0,0.85);
+    color: white;
+    padding: 14px 24px;
+    border-radius: 12px;
+    font-size: 15px; font-weight: 500;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 100;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .toast.success { background: rgba(52,199,89,0.92); }
+
+  /* ── Modal Overlay ── */
+  .modal-overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 50; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .modal-overlay.active { opacity: 1; pointer-events: auto; }
+  .modal-sheet {
+    width: 100%;
+    background: var(--white);
+    border-radius: 16px 16px 0 0;
+    padding: 20px 20px 32px;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .modal-overlay.active .modal-sheet { transform: translateY(0); }
+  .modal-handle {
+    width: 36px; height: 5px;
+    background: #D1D1D6; border-radius: 3px;
+    margin: 0 auto 16px;
+  }
+  .modal-title { font-size: 17px; font-weight: 600; text-align: center; margin-bottom: 8px; }
+  .modal-body { font-size: 14px; color: var(--text-secondary); text-align: center; margin-bottom: 20px; line-height: 1.5; }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions button {
+    flex: 1; height: 46px; border-radius: 12px;
+    font-size: 16px; font-weight: 500; border: none; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-cancel { background: var(--gray-light); color: var(--text); }
+  .btn-cancel:hover { background: #E5E5EA; }
+  .btn-confirm { background: var(--blue); color: white; }
+  .btn-confirm:hover { background: #0066D6; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex; gap: 16px; justify-content: center;
+    padding: 10px 0 0;
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot {
+    width: 12px; height: 12px; border-radius: 3px;
+  }
+  .legend-dot.green { background: var(--green-light); border: 1.5px solid var(--green); }
+  .legend-dot.gray { background: var(--gray-light); border: 1.5px solid var(--gray); }
+
+  /* ── Responsive ── */
+  @media (max-width: 420px) {
+    body { padding: 0; }
+    .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span class="time">9:41</span>
+    <span class="icons">
+      <span>●●●●○</span>
+      <span>WiFi</span>
+      <span>🔋</span>
+    </span>
+  </div>
+
+  <!-- Navigation -->
+  <div class="nav-bar">
+    <div class="nav-back" onclick="showToast('返回工作台')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </div>
+    <span class="nav-title">我的可用时间</span>
+  </div>
+
+  <!-- Week Selector -->
+  <div class="week-selector">
+    <button class="week-arrow" id="btnPrev" onclick="changeWeek(-1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="week-label" id="weekLabel" onclick="goToCurrentWeek()">
+      <span id="weekRange">5月4日 - 5月10日</span>
+      <span class="sub" id="weekTag">本周</span>
+    </div>
+    <button class="week-arrow" id="btnNext" onclick="changeWeek(1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
+
+  <!-- Status Chip -->
+  <div class="status-chip-row">
+    <div class="status-chip draft" id="statusChip">
+      <span class="dot"></span>
+      <span id="statusText">未提交</span>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div class="grid-container" id="gridContainer">
+    <!-- Day Headers -->
+    <div class="grid-header" id="gridHeader">
+      <div class="corner"></div>
+    </div>
+    <!-- All-Day Toggle Row -->
+    <div class="all-day-row" id="allDayRow">
+      <div class="label-cell">全天</div>
+    </div>
+    <!-- Time Grid -->
+    <div class="grid-body-scroll" id="gridBody"></div>
+  </div>
+
+  <!-- Bottom Bar -->
+  <div class="bottom-bar">
+    <div class="summary-row">
+      <span>本周可用时段 <span class="available-count" id="availCount">168</span> 个</span>
+      <span>不可用 <span class="unavailable-count" id="unavailCount">0</span> 个</span>
+    </div>
+    <button class="btn-submit" id="btnSubmit" onclick="openSubmitModal()">提交可用时间</button>
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot green"></span> 可用</div>
+      <div class="legend-item"><span class="legend-dot gray"></span> 不可用</div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Submit Modal -->
+  <div class="modal-overlay" id="submitModal">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-title">确认提交</div>
+      <div class="modal-body" id="modalBody">
+        本周有 <strong style="color:#FF3B30;">0</strong> 个时段标记为不可用，<br>提交后店长排班时将避开这些时段。
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeSubmitModal()">再改改</button>
+        <button class="btn-confirm" onclick="doSubmit()">确认提交</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+const TIME_SLOTS = [];
+for (let h = 8; h <= 21; h++) {
+  TIME_SLOTS.push(`${String(h).padStart(2,'0')}:00`);
+  TIME_SLOTS.push(`${String(h).padStart(2,'0')}:30`);
+}
+const DAY_NAMES = ['一','二','三','四','五','六','日'];
+
+let currentWeekOffset = 0; // 0 = this week, -1 = last, 1 = next
+let gridData = {}; // key: "dayIndex-slotIndex" -> true (available) / false (unavailable)
+let isSubmitted = false;
+let isDragging = false;
+let dragState = null; // true = setting unavailable, false = setting available
+let touchedCells = new Set();
+
+// ── Helpers ──
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(date.setDate(diff));
+}
+
+function formatDate(d) {
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+
+function getWeekDates(offset) {
+  const now = new Date();
+  const monday = getMonday(now);
+  monday.setDate(monday.getDate() + offset * 7);
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    dates.push(d);
+  }
+  return dates;
+}
+
+function getWeekRangeStr(dates) {
+  const fmt = d => `${d.getMonth()+1}月${d.getDate()}日`;
+  return `${fmt(dates[0])} - ${fmt(dates[6])}`;
+}
+
+function isCurrentWeek(offset) { return offset === 0; }
+function isPastWeek(offset) { return offset < 0; }
+
+// ── Initialize grid data ──
+function initGridData() {
+  gridData = {};
+  for (let day = 0; day < 7; day++) {
+    for (let slot = 0; slot < TIME_SLOTS.length; slot++) {
+      gridData[`${day}-${slot}`] = true; // all available by default
+    }
+  }
+}
+
+// ── Render Grid ──
+function renderGrid() {
+  const dates = getWeekDates(currentWeekOffset);
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  // Week label
+  document.getElementById('weekRange').textContent = getWeekRangeStr(dates);
+  const tag = document.getElementById('weekTag');
+  if (currentWeekOffset === 0) tag.textContent = '本周';
+  else if (currentWeekOffset === -1) tag.textContent = '上周';
+  else if (currentWeekOffset === 1) tag.textContent = '下周';
+  else if (currentWeekOffset < 0) tag.textContent = `${Math.abs(currentWeekOffset)}周前`;
+  else tag.textContent = `${currentWeekOffset}周后`;
+
+  // Arrows
+  document.getElementById('btnPrev').classList.toggle('disabled', currentWeekOffset <= -4);
+  document.getElementById('btnNext').classList.toggle('disabled', currentWeekOffset >= 4);
+
+  // Lock past weeks
+  const isLocked = isPastWeek(currentWeekOffset);
+
+  // Day headers
+  const headerEl = document.getElementById('gridHeader');
+  let headerHTML = '<div class="corner"></div>';
+  dates.forEach((d, i) => {
+    const isToday = d.getTime() === today.getTime();
+    headerHTML += `
+      <div class="day-head${isToday ? ' today' : ''}" onclick="toggleAllDay(${i})" title="点击切换全天">
+        <span class="day-name">周${DAY_NAMES[i]}</span>
+        <span class="day-date">${d.getDate()}</span>
+      </div>`;
+  });
+  headerEl.innerHTML = headerHTML;
+
+  // All-day row
+  const allDayEl = document.getElementById('allDayRow');
+  let allDayHTML = '<div class="label-cell">全天<br>不可用</div>';
+  for (let day = 0; day < 7; day++) {
+    const allOff = isDayAllUnavailable(day);
+    allDayHTML += `<button class="all-day-btn${allOff ? ' all-off' : ''}" onclick="event.stopPropagation(); toggleAllDay(${day})">${allOff ? '取消' : '设为'}</button>`;
+  }
+  allDayEl.innerHTML = allDayHTML;
+
+  // Time grid
+  const bodyEl = document.getElementById('gridBody');
+  let bodyHTML = '';
+  TIME_SLOTS.forEach((time, slotIdx) => {
+    bodyHTML += '<div class="grid-row">';
+    bodyHTML += `<div class="time-label">${time}</div>`;
+    for (let day = 0; day < 7; day++) {
+      const key = `${day}-${slotIdx}`;
+      const avail = gridData[key];
+      bodyHTML += `<div class="time-cell ${avail ? 'available' : 'unavailable'}"
+        data-day="${day}" data-slot="${slotIdx}"
+        onmousedown="startDrag(event, ${day}, ${slotIdx})"
+        ontouchstart="startDrag(event, ${day}, ${slotIdx})"
+        onclick="event.stopPropagation(); if(!wasDrag) toggleCell(${day}, ${slotIdx}); wasDrag=false;"
+        ${isLocked ? 'style="pointer-events:none;opacity:0.6"' : ''}
+      ><div class="indicator"></div></div>`;
+    }
+    bodyHTML += '</div>';
+  });
+  bodyEl.innerHTML = bodyHTML;
+
+  // Drag support on grid body
+  bodyEl.onmousemove = (e) => onDragMove(e);
+  bodyEl.ontouchmove = (e) => onDragMove(e);
+  bodyEl.onmouseup = endDrag;
+  bodyEl.ontouchend = endDrag;
+  bodyEl.onmouseleave = endDrag;
+
+  updateSummary();
+  updateStatusChip();
+  document.getElementById('btnSubmit').disabled = isLocked;
+  if (isLocked) {
+    document.getElementById('btnSubmit').textContent = '历史周不可提交';
+  } else {
+    document.getElementById('btnSubmit').textContent = isSubmitted ? '更新可用时间' : '提交可用时间';
+  }
+}
+
+let wasDrag = false;
+function startDrag(e, day, slot) {
+  if (isPastWeek(currentWeekOffset)) return;
+  wasDrag = false;
+  isDragging = true;
+  const key = `${day}-${slot}`;
+  const currentState = gridData[key];
+  dragState = !currentState; // toggle direction
+  touchedCells = new Set();
+  toggleCellInternal(day, slot);
+  touchedCells.add(key);
+  e.preventDefault();
+}
+
+function onDragMove(e) {
+  if (!isDragging) return;
+  wasDrag = true;
+  const pos = e.touches ? e.touches[0] : e;
+  const el = document.elementFromPoint(pos.clientX, pos.clientY);
+  if (!el) return;
+  const cell = el.closest('.time-cell');
+  if (!cell) return;
+  const day = parseInt(cell.dataset.day);
+  const slot = parseInt(cell.dataset.slot);
+  const key = `${day}-${slot}`;
+  if (touchedCells.has(key)) return;
+  if (gridData[key] !== dragState) {
+    toggleCellInternal(day, slot);
+  }
+  touchedCells.add(key);
+}
+
+function endDrag() {
+  if (isDragging) {
+    isDragging = false;
+    dragState = null;
+    touchedCells.clear();
+    updateSummary();
+    updateStatusChip();
+    renderAllDayRow();
+    setDraft();
+  }
+}
+
+function toggleCell(day, slot) {
+  if (isPastWeek(currentWeekOffset)) return;
+  toggleCellInternal(day, slot);
+  updateSummary();
+  updateStatusChip();
+  renderAllDayRow();
+  setDraft();
+}
+
+function toggleCellInternal(day, slot) {
+  const key = `${day}-${slot}`;
+  gridData[key] = !gridData[key];
+  // Update DOM quickly
+  const cell = document.querySelector(`.time-cell[data-day="${day}"][data-slot="${slot}"]`);
+  if (cell) {
+    cell.classList.toggle('available', gridData[key]);
+    cell.classList.toggle('unavailable', !gridData[key]);
+  }
+}
+
+function isDayAllUnavailable(day) {
+  for (let s = 0; s < TIME_SLOTS.length; s++) {
+    if (gridData[`${day}-${s}`]) return false;
+  }
+  return true;
+}
+
+function toggleAllDay(day) {
+  if (isPastWeek(currentWeekOffset)) return;
+  const allOff = isDayAllUnavailable(day);
+  for (let s = 0; s < TIME_SLOTS.length; s++) {
+    gridData[`${day}-${s}`] = allOff; // set all to available if was all off, else unavailable
+  }
+  renderGrid();
+  setDraft();
+}
+
+function renderAllDayRow() {
+  const allDayEl = document.getElementById('allDayRow');
+  let html = '<div class="label-cell">全天<br>不可用</div>';
+  for (let day = 0; day < 7; day++) {
+    const allOff = isDayAllUnavailable(day);
+    html += `<button class="all-day-btn${allOff ? ' all-off' : ''}" onclick="event.stopPropagation(); toggleAllDay(${day})">${allOff ? '取消' : '设为'}</button>`;
+  }
+  allDayEl.innerHTML = html;
+}
+
+// ── Summary ──
+function updateSummary() {
+  let total = 0, unavail = 0;
+  for (let day = 0; day < 7; day++) {
+    for (let slot = 0; slot < TIME_SLOTS.length; slot++) {
+      total++;
+      if (!gridData[`${day}-${slot}`]) unavail++;
+    }
+  }
+  document.getElementById('availCount').textContent = total - unavail;
+  document.getElementById('unavailCount').textContent = unavail;
+}
+
+// ── Navigation ──
+function changeWeek(dir) {
+  const newOffset = currentWeekOffset + dir;
+  if (newOffset < -4 || newOffset > 4) return;
+  currentWeekOffset = newOffset;
+  initGridData();
+  isSubmitted = false;
+  renderGrid();
+}
+
+function goToCurrentWeek() {
+  if (currentWeekOffset === 0) return;
+  currentWeekOffset = 0;
+  initGridData();
+  isSubmitted = false;
+  renderGrid();
+}
+
+// ── Status Chip ──
+function setDraft() {
+  isSubmitted = false;
+  updateStatusChip();
+  document.getElementById('btnSubmit').textContent = '提交可用时间';
+}
+
+function updateStatusChip() {
+  const chip = document.getElementById('statusChip');
+  const text = document.getElementById('statusText');
+  if (isPastWeek(currentWeekOffset)) {
+    chip.className = 'status-chip draft';
+    text.textContent = '历史周（只读）';
+  } else if (isSubmitted) {
+    chip.className = 'status-chip submitted';
+    text.textContent = '已提交';
+  } else {
+    chip.className = 'status-chip draft';
+    text.textContent = '未提交';
+  }
+}
+
+// ── Submit Flow ──
+function openSubmitModal() {
+  if (isPastWeek(currentWeekOffset)) return;
+  let unavail = 0;
+  for (let day = 0; day < 7; day++) {
+    for (let slot = 0; slot < TIME_SLOTS.length; slot++) {
+      if (!gridData[`${day}-${slot}`]) unavail++;
+    }
+  }
+  document.getElementById('modalBody').innerHTML = `
+    本周有 <strong style="color:#FF3B30;">${unavail}</strong> 个时段标记为不可用，<br>提交后店长排班时将避开这些时段。
+  `;
+  document.getElementById('submitModal').classList.add('active');
+}
+
+function closeSubmitModal() {
+  document.getElementById('submitModal').classList.remove('active');
+}
+
+function doSubmit() {
+  closeSubmitModal();
+  isSubmitted = true;
+  updateStatusChip();
+  document.getElementById('btnSubmit').textContent = '更新可用时间';
+  showToast('提交成功 ✓', 'success');
+}
+
+// ── Toast ──
+function showToast(msg, type) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = `toast ${type || ''} show`;
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 1800);
+}
+
+// ── Init ──
+initGridData();
+renderGrid();
+
+// ── Keyboard support ──
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') changeWeek(-1);
+  if (e.key === 'ArrowRight') changeWeek(1);
+});
+
+// Demo: pre-fill some unavailable slots for visual appeal
+(function prefillDemo() {
+  // Make Sat & Sun afternoon partially unavailable for demo
+  const demoSlots = [
+    [5, 16], [5, 17], [5, 18], [5, 19], [5, 20], [5, 21], [5, 22], [5, 23], [5, 24], [5, 25], [5, 26], [5, 27], // Sat 16:00-21:30
+    [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [6, 5], [6, 6], [6, 7], // Sun 08:00-11:30
+    [3, 22], [3, 23], [3, 24], [3, 25], [3, 26], [3, 27], // Thu 19:00-21:30
+  ];
+  demoSlots.forEach(([day, slot]) => {
+    gridData[`${day}-${slot}`] = false;
+  });
+  updateSummary();
+  renderGrid();
+})();
+</script>
+
+</body>
+</html>
